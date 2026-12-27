@@ -12,7 +12,7 @@ code is included.
 
 ## What it does
 
-- **Display:** time, date, or rolling digits
+- **Display:** time or rolling digits
 - **Clock time:** sync to the Mac's time, or set any date and time
 - **Base light:** colour wheel, intensity slider and presets, sent to the clock as you change them
 - **Back to how it was:** one button that re-syncs the time, returns to the standard time display
@@ -92,7 +92,7 @@ and these tools do the same. The clock answers an accepted command with `RIM:OK`
 | Command | Meaning | Status on the author's clock |
 |---|---|---|
 | `TIMT` | Show the time | works |
-| `TIMY` | Show the date | accepted |
+| `TIMY` | "Date Display" in the vendor app | accepted, but freezes the display until `TIMT` is sent; no date is shown, so the Mac app does not offer it |
 | `TIMG1` | Standard time layout, `HH.MM.SS` | works |
 | `TIMG2` | "Divergence" layout: the time shown as a `1.xxxxxx` style number that counts up | works |
 | `TIMS` + `YYMMDD` + weekday + `HHMMSS` | Set date and time. Weekday is 1 (Monday) to 7 (Sunday) | works |
@@ -106,7 +106,8 @@ and these tools do the same. The clock answers an accepted command with `RIM:OK`
 The clock also sends `ERR:DS18B20Init fail` about once a second on the reply channel when it has
 no temperature sensor fitted. The tools ignore it.
 
-There is no known command for hiding the seconds or blanking individual tubes.
+There is no known command for hiding the seconds or blanking individual tubes, and none that
+shows the date on this hardware.
 
 ## Licence
 
