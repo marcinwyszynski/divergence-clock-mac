@@ -4,7 +4,8 @@ import Foundation
 /// The clock's text commands, as recovered from the NEONWORKS Android app.
 enum ClockCommand {
     static let showTime = "TIMT"
-    static let showDate = "TIMY"
+    // "TIMY" is the vendor app's "Date Display". On the clock this was developed against it
+    // freezes the display until showTime is sent, so the app does not offer it.
     static let rollingDigits = "TIMR2"
     static let standardLayout = "TIMG1"
     static let reboot = "TIMRe"

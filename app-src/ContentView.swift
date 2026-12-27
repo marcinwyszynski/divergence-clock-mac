@@ -14,7 +14,6 @@ struct RestorePoint: Decodable {
     var summary: String {
         var parts: [String] = []
         if restore_commands.contains(ClockCommand.showTime) { parts.append("time display") }
-        if restore_commands.contains(ClockCommand.showDate) { parts.append("date display") }
         if restore_commands.contains(ClockCommand.standardLayout) { parts.append("standard layout") }
         if restore_commands.contains("SYNC_NOW") { parts.append("time set from this Mac") }
         if restore_commands.contains(ClockCommand.light(red: 0, green: 0, blue: 0)) { parts.append("light off") }
@@ -165,7 +164,6 @@ struct ContentView: View {
     private var modes: some View {
         HStack(spacing: 12) {
             modeTile(id: "time", icon: "clock", title: "Time", detail: "Hours, minutes, seconds", command: ClockCommand.showTime)
-            modeTile(id: "date", icon: "calendar", title: "Date", detail: "Today's date", command: ClockCommand.showDate)
             modeTile(id: "roll", icon: "arrow.triangle.2.circlepath", title: "Rolling digits", detail: "Digits roll in sequence", command: ClockCommand.rollingDigits)
         }
     }
@@ -448,7 +446,6 @@ struct ContentView: View {
         for command in commands {
             switch command {
             case ClockCommand.showTime: lastMode = "time"
-            case ClockCommand.showDate: lastMode = "date"
             case ClockCommand.rollingDigits:
                 lastMode = "roll"
                 rollStarted = Date()

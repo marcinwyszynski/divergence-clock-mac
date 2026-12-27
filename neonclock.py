@@ -23,7 +23,7 @@ WRITE_PREFIX = "0000fff2"
 # Commands the app's "Model" tab sends.
 SIMPLE = {
     "time": "TIMT",        # Time Display: back to showing the time
-    "date": "TIMY",        # Date Display
+    "date": "TIMY",        # Date Display (on the author's clock this freezes the display until TIMT)
     "dm": "TIMG2",         # DM Time Display: divergence-meter style time format
     "standard": "TIMG1",   # Standard Time Display: three groups of two digits
     "refresh": "TIMR1",    # Divergence Refresh: random world lines, 1 s each

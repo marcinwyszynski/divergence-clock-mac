@@ -12,7 +12,7 @@ which holds the Bluetooth permission. The clock's address is saved in `clock.jso
 | Command | Sends | Meaning (from the app's labels) | Seen working |
 |---|---|---|---|
 | `./clock time` | `TIMT` | Show the time | acknowledged |
-| `./clock date` | `TIMY` | Show the date | acknowledged (sent from the Mac app) |
+| `./clock date` | `TIMY` | Vendor app's "Date Display" | acknowledged, but the owner saw the display freeze until `TIMT`; no date shown |
 | `./clock standard` | `TIMG1` | Standard time layout (HH.MM.SS) | acknowledged |
 | `./clock dm` | `TIMG2` | "DM" layout: time as a 1.xxxxxx style number counting up (owner saw it) | works |
 | `./clock sync` | `TIMS` + YYMMDD + weekday(1-7, Mon=1) + HHMMSS | Set clock to the Mac's time | acknowledged |
@@ -46,12 +46,13 @@ The clock answers an accepted command with `RIM:OK`. It also repeats `ERR:DS18B2
 `Divergence Clock.app` is a native SwiftUI app that talks to the clock directly (no Python).
 Source is in `app-src/`; rebuild with `./build-app.sh` (Command Line Tools are enough, no Xcode).
 
-- It offers Time, Date, Rolling digits, sync / set time, base light, restore, and a raw command field
+- It offers Time, Rolling digits, sync / set time, base light, restore, and a raw command field
   under Advanced. The owner does not want the divergence layout or random-number modes in the app.
 - Its restore point is a copy of `backup.json` taken at build time (`Contents/Resources/restore.json`),
   or `app-src/default-restore.json` when there is no `backup.json` (as in release builds).
 - The base light card is a colour wheel plus intensity slider; changes are sent live.
 - The owner asked about hiding the seconds; no known command does it and the idea was dropped.
+- The Date button was removed in 1.0.2 because `TIMY` freezes this clock's display instead of showing a date.
 - While the app is open it holds the Bluetooth connection, so `./clock` may not find the clock. Quit the app first.
 - `@State` is a macro in the macOS 27 SDK and its plugin ships only with Xcode; the code uses the
   `Stored` alias (in `Theme.swift`) for the same property wrapper instead.
