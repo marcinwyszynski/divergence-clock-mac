@@ -7,9 +7,14 @@
 # The app's "Back to how it was" button sends the commands in backup.json if you have one
 # (see `neonclock.py backup`), otherwise those in app-src/default-restore.json.
 # Set DEFAULT_RESTORE=1 to ignore backup.json.
+#
+# VERSION sets the app's version (releases pass the tag); otherwise it comes from `git describe`.
 set -e
 cd "${0:A:h}"
 OUT="${OUT:-.}"
+VERSION="${VERSION:-$(git describe --tags --always 2>/dev/null | sed 's/^v//')}"
+VERSION="${VERSION:-dev}"
+BUILD="${BUILD:-1}"
 APP="$OUT/Divergence Clock.app"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -63,5 +68,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $BUILD" "$APP/Contents/Info.plist"
 codesign -s - --force "$APP"
-echo "built $APP"
+echo "built $APP ($VERSION)"

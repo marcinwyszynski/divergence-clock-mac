@@ -44,6 +44,20 @@ Xcode is not required, only the Command Line Tools (`xcode-select --install`).
 That produces `Divergence Clock.app` in this folder. `OUT=dist UNIVERSAL=1 ./build-app.sh` builds
 the Apple Silicon + Intel version used for releases.
 
+## Releases
+
+Releases are built by GitHub Actions, not by hand. Pushing a tag such as `v1.2.3` runs
+[`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the universal app
+from that commit, stamps it with the tag's version, and publishes it with its SHA-256.
+
+```bash
+git tag v1.2.3
+```
+
+```bash
+git push origin v1.2.3
+```
+
 ## Command-line tool
 
 `neonclock.py` does the same things from a terminal, which is handy for scripts.

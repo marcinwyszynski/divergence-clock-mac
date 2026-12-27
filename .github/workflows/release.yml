@@ -1,0 +1,55 @@
+name: Release
+
+# Pushing a tag like v1.2.3 builds the app from that commit and publishes it as a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      TAG: ${{ github.ref_name }}
+      BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the universal app
+        run: |
+          swiftc --version
+          OUT=dist UNIVERSAL=1 DEFAULT_RESTORE=1 VERSION="${TAG#v}" ./build-app.sh
+
+      - name: Check the build
+        run: |
+          APP="dist/Divergence Clock.app"
+          test "$(lipo -archs "$APP/Contents/MacOS/DivergenceClock" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64"
+          codesign --verify --deep --strict --verbose "$APP"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "${TAG#v}"
+
+      - name: Package
+        run: |
+          cd dist
+          ZIP="DivergenceClock-${TAG#v}.zip"
+          ditto -c -k --keepParent "Divergence Clock.app" "$ZIP"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          **Install:** unzip, move *Divergence Clock* to Applications and open it. The app is not notarized, so on first launch go to System Settings → Privacy & Security and choose **Open Anyway**, then allow Bluetooth.
+
+          Requires macOS 14 or later. Universal build (Apple Silicon and Intel), built by GitHub Actions from the \`$TAG\` tag.
+
+          SHA-256 of \`$ZIP\`: \`$SHA\`
+          NOTES
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$ZIP" --clobber
+          else
+            gh release create "$TAG" "dist/$ZIP" --title "Divergence Clock ${TAG#v}" --notes-file notes.md --generate-notes --verify-tag
+          fi

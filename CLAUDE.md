@@ -60,4 +60,6 @@ Source is in `app-src/`; rebuild with `./build-app.sh` (Command Line Tools are e
 
 Published at github.com/marcinwyszynski/divergence-clock-mac. `clock.json`, `backup.json`,
 `backup-photo.jpg` and `info-dump.json` are personal to one clock and are gitignored.
-Releases are built with `OUT=dist UNIVERSAL=1 DEFAULT_RESTORE=1 ./build-app.sh` and zipped with `ditto -c -k --keepParent`.
+Releases are built by GitHub Actions (`.github/workflows/release.yml`) when a `v*` tag is pushed;
+never upload a hand-built zip. v1.0.0 predates the workflow and was built by hand.
+Changes go through a branch and pull request, not straight to `main`.
