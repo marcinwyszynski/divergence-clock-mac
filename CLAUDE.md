@@ -49,6 +49,10 @@ Source is in `app-src/`; build with `./build-app.sh` (Command Line Tools are eno
   photo of the clock lit blue, so treat other colours as an approximation.
 - The pictures were generated (Gemini 3 Pro Image through treg) and cut to size by
   `art-src/process.py`. `art-src/` holds the full-size sources and is not in git.
+- The icon (`app-src/art/icon.png`) must keep the system's continuous-corner shape (a superellipse,
+  824 px on a 1024 px canvas, with the template shadow). macOS 26 and later frame any other shape,
+  including a plain rounded rectangle, in a grey plate. `NSWorkspace.shared.icon(forFile:)` shows
+  how the system will render a built app's icon.
 - While the app is open it holds the Bluetooth connection.
 - `@State` is a macro in the macOS 27 SDK and its plugin ships only with Xcode; the code uses the
   `Stored` alias (in `Theme.swift`) for the same property wrapper instead.
