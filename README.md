@@ -1,7 +1,7 @@
 # Divergence Clock for Mac
 
-A small macOS app (and a command-line tool) for controlling a **Neonworks Divergence Clock** — the
-eight-tube nixie clock — over Bluetooth LE. The clock ships with an Android-only setup app; this
+A small macOS app for controlling a **Neonworks Divergence Clock** — the eight-tube nixie clock —
+over Bluetooth LE. The clock ships with an Android-only setup app; this
 does the same job from a Mac.
 
 ![The app](docs/screenshot.jpg)
@@ -15,12 +15,12 @@ code is included.
 - **Display:** time or rolling digits
 - **Clock time:** sync to the Mac's time, or set any date and time
 - **Base light:** colour wheel, intensity slider and presets, sent to the clock as you change them
-- **Back to how it was:** one button that re-syncs the time, returns to the standard time display
-  and turns the base light off
 - **Advanced:** send any raw command, reboot the clock, and a log of everything sent and received
 
-The clock cannot report its own state, so the app highlights the last mode *it* sent rather than
-what the clock is showing.
+The picture of the clock at the top of the window shows the Mac's time and the base light last
+sent from the app. The clock cannot report its own state, so this is a preview, not a readout.
+The preview imitates the clock's coarse RGB LEDs: 32 steps per colour, and three emitters that
+sit side by side, so mixed colours such as yellow show a red and a green edge.
 
 ## Install
 
@@ -44,6 +44,10 @@ Xcode is not required, only the Command Line Tools (`xcode-select --install`).
 That produces `Divergence Clock.app` in this folder. `OUT=dist UNIVERSAL=1 ./build-app.sh` builds
 the Apple Silicon + Intel version used for releases.
 
+The pictures in `app-src/art` (tube, numerals, base, panel texture and icon) were made with an
+image generator and are drawn by the app at run time; the numerals, glow and base light are
+composited over them live.
+
 ## Releases
 
 Releases are built by GitHub Actions, not by hand. Pushing a tag such as `v1.2.3` runs
@@ -58,23 +62,6 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-## Command-line tool
-
-`neonclock.py` does the same things from a terminal, which is handy for scripts.
-
-```bash
-./setup-cli.sh          # once: Python environment + a helper app that holds the Bluetooth permission
-./clock scan            # find the clock (it advertises as NEONWORKS)
-./clock use <address>   # remember it
-./clock sync            # set the clock to this Mac's time
-./clock color 0 26 0    # base light: red green blue, each 0-31
-./clock --help
-```
-
-macOS only lets a process use Bluetooth if the app responsible for it declares why, so `./clock`
-runs the Python tool inside a tiny helper app, `Clock Bridge.app`, that makes that declaration.
-Quit the Mac app before using the command line: only one of them can hold the connection.
-
 ## Protocol
 
 The clock is a Bluetooth LE serial bridge.
@@ -87,7 +74,7 @@ The clock is a Bluetooth LE serial bridge.
 | Replies (notify) | `FFF1` |
 
 A command is ASCII text. The vendor app sends the text followed by the same number of zero bytes,
-and these tools do the same. The clock answers an accepted command with `RIM:OK`.
+and the app does the same. The clock answers an accepted command with `RIM:OK`.
 
 | Command | Meaning | Status on the author's clock |
 |---|---|---|
@@ -104,7 +91,7 @@ and these tools do the same. The clock answers an accepted command with `RIM:OK`
 | `TIMK` | Sent by the vendor app when its advanced field is left empty; meaning unknown | not tried |
 
 The clock also sends `ERR:DS18B20Init fail` about once a second on the reply channel when it has
-no temperature sensor fitted. The tools ignore it.
+no temperature sensor fitted. The app ignores it.
 
 There is no known command for hiding the seconds or blanking individual tubes, and none that
 shows the date on this hardware.
