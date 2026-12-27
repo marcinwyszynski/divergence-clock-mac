@@ -1,0 +1,13 @@
+# built products
+*.app/
+dist/
+build/
+# python
+.venv/
+__pycache__/
+# personal to one clock and one Mac
+clock.json
+backup.json
+backup-photo.jpg
+info-dump.json
+.DS_Store
