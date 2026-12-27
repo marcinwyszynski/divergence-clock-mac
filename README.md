@@ -93,3 +93,7 @@ The clock also sends `ERR:DS18B20Init fail` about once a second on the reply cha
 no temperature sensor fitted. The tools ignore it.
 
 There is no known command for hiding the seconds or blanking individual tubes.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
