@@ -20,7 +20,7 @@ jobs:
       - name: Build the universal app
         run: |
           swiftc --version
-          OUT=dist UNIVERSAL=1 DEFAULT_RESTORE=1 VERSION="${TAG#v}" ./build-app.sh
+          OUT=dist UNIVERSAL=1 VERSION="${TAG#v}" ./build-app.sh
 
       - name: Check the build
         run: |

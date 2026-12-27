@@ -4,10 +4,6 @@
 #   ./build-app.sh                         build here, for this Mac's processor
 #   OUT=dist UNIVERSAL=1 ./build-app.sh    build an Apple Silicon + Intel app into dist/
 #
-# The app's "Back to how it was" button sends the commands in backup.json if you have one
-# (see `neonclock.py backup`), otherwise those in app-src/default-restore.json.
-# Set DEFAULT_RESTORE=1 to ignore backup.json.
-#
 # VERSION sets the app's version (releases pass the tag); otherwise it comes from `git describe`.
 set -e
 cd "${0:A:h}"
@@ -23,7 +19,7 @@ mkdir -p "$OUT"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK/icon.iconset"
 
-SOURCES=(app-src/App.swift app-src/Theme.swift app-src/Tubes.swift app-src/ClockLink.swift
+SOURCES=(app-src/App.swift app-src/Theme.swift app-src/Art.swift app-src/Tubes.swift app-src/ClockLink.swift
          app-src/ColorWheel.swift app-src/ContentView.swift)
 build_slice() {
   swiftc -O -swift-version 5 -parse-as-library -target "$1-apple-macos14.0" $SOURCES -o "$2"
@@ -36,18 +32,15 @@ else
   build_slice "$(uname -m)" "$APP/Contents/MacOS/DivergenceClock"
 fi
 
-swift app-src/make-icon.swift "$WORK/icon.png"
+ICON=app-src/art/icon.png
 for s in 16 32 128 256 512; do
-  sips -z $s $s "$WORK/icon.png" --out "$WORK/icon.iconset/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s*2)) $((s*2)) "$WORK/icon.png" --out "$WORK/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s "$ICON" --out "$WORK/icon.iconset/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) "$ICON" --out "$WORK/icon.iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$WORK/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 
-if [[ -f backup.json && -z "$DEFAULT_RESTORE" ]]; then
-  cp backup.json "$APP/Contents/Resources/restore.json"
-else
-  cp app-src/default-restore.json "$APP/Contents/Resources/restore.json"
-fi
+# pictures the app draws with (see app-src/Art.swift)
+cp app-src/art/tube.jpg app-src/art/mesh.png app-src/art/digits.jpg app-src/art/base.jpg app-src/art/panel.jpg "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

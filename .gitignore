@@ -2,10 +2,11 @@
 *.app/
 dist/
 build/
-# python
+# full-size sources of the pictures in app-src/art, kept locally
+art-src/
+# left over from the retired command-line tool; personal to one clock and one Mac
 .venv/
 __pycache__/
-# personal to one clock and one Mac
 clock.json
 backup.json
 backup-photo.jpg

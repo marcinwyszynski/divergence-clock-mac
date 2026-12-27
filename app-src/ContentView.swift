@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// The restore point bundled with the app (a copy of backup.json).
-struct RestorePoint: Decodable {
-    let taken: String
-    let restore_commands: [String]
-
-    static let bundled: RestorePoint? = {
-        guard let url = Bundle.main.url(forResource: "restore", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(RestorePoint.self, from: data)
-    }()
-
-    var summary: String {
-        var parts: [String] = []
-        if restore_commands.contains(ClockCommand.showTime) { parts.append("time display") }
-        if restore_commands.contains(ClockCommand.standardLayout) { parts.append("standard layout") }
-        if restore_commands.contains("SYNC_NOW") { parts.append("time set from this Mac") }
-        if restore_commands.contains(ClockCommand.light(red: 0, green: 0, blue: 0)) { parts.append("light off") }
-        let text = parts.joined(separator: ", ")
-        return text.prefix(1).uppercased() + text.dropFirst()
-    }
-
-    var day: String { String(taken.prefix(10)) }
-}
-
 struct ContentView: View {
     @EnvironmentObject private var link: ClockLink
 
@@ -32,6 +8,8 @@ struct ContentView: View {
     @AppStorage("lightHue") private var hue = 0.07
     @AppStorage("lightSaturation") private var saturation = 0.85
     @AppStorage("lightIntensity") private var intensity = 0.6
+    /// 1 when the last light command from this app switched the light on, 0 when it switched it off.
+    @AppStorage("lightOn") private var lightOn = -1
 
     @Stored private var customDate = Date()
     @Stored private var rollStarted: Date?
@@ -48,20 +26,22 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             VStack(spacing: 14) {
-                hero.frame(maxHeight: .infinity)
-                Group {
-                    modes
-                    HStack(alignment: .top, spacing: 14) {
+                hero
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(spacing: 14) {
+                        modeTile(id: "time", title: "Time", detail: "Hours, minutes, seconds", command: ClockCommand.showTime)
                         timeCard
+                    }
+                    VStack(spacing: 14) {
+                        modeTile(id: "roll", title: "Rolling digits", detail: "Digits roll in sequence", command: ClockCommand.rollingDigits)
                         lightCard
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    restoreCard
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .disabled(!ready)
                 .opacity(ready ? 1 : 0.45)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             .padding(.bottom, 16)
             .frame(maxHeight: .infinity)
             footer
@@ -72,11 +52,14 @@ struct ContentView: View {
         .background(
             ZStack {
                 Theme.background
-                RadialGradient(colors: [Theme.glow.opacity(0.10), .clear], center: .init(x: 0.5, y: 0.16), startRadius: 10, endRadius: 420)
+                Art.panel.resizable().aspectRatio(contentMode: .fill)
+                LinearGradient(colors: [Color.black.opacity(0.30), Color.black.opacity(0.52)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [Theme.glow.opacity(0.10), .clear], center: .init(x: 0.5, y: 0.22), startRadius: 10, endRadius: 460)
             }
             .ignoresSafeArea()
         )
         .foregroundStyle(Theme.text)
+        .focusEffectDisabled()
         .animation(.easeOut(duration: 0.2), value: ready)
     }
 
@@ -85,15 +68,17 @@ struct ContentView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Text("DIVERGENCE CLOCK")
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(3)
+                .font(Theme.label(17))
+                .tracking(4.5)
                 .foregroundStyle(Theme.dim)
+                .stamped()
+                .padding(.top, 4)
             Spacer()
             statusPill
         }
         .padding(.leading, 82)
-        .padding(.trailing, 14)
-        .frame(height: 40)
+        .padding(.trailing, 18)
+        .frame(height: 44)
     }
 
     private var statusPill: some View {
@@ -108,9 +93,9 @@ struct ContentView: View {
             case .unsupported: return (Theme.bad, "No Bluetooth on this Mac")
             }
         }()
-        return HStack(spacing: 7) {
-            Circle().fill(color).frame(width: 7, height: 7).shadow(color: color.opacity(0.8), radius: 4)
-            Text(label).font(.system(size: 12, weight: .medium))
+        return HStack(spacing: 8) {
+            Lamp(color: color, on: true, size: 9)
+            Text(label.uppercased()).font(Theme.mono(10.5, bold: true)).tracking(1.2).foregroundStyle(Theme.text)
             if link.status == .notAllowed {
                 Button("Open Settings") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") {
@@ -127,24 +112,37 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, 11)
-        .padding(.vertical, 5.5)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
-        .overlay(Capsule().strokeBorder(Theme.line))
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 4).fill(Color.black.opacity(0.55)))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(LinearGradient(colors: [Color.black.opacity(0.9), Color.white.opacity(0.12)], startPoint: .top, endPoint: .bottom)))
     }
 
     // MARK: Hero
 
     private var hero: some View {
-        VStack(spacing: 9) {
+        let bay = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return VStack(spacing: 8) {
             TimelineView(.periodic(from: .now, by: rollStarted == nil ? 1.0 : 0.07)) { context in
-                TubeRow(text: tubeText(at: context.date))
+                ClockFace(text: tubeText(at: context.date), light: previewLight)
             }
-            Text("This Mac's time. The clock can't report what it is showing.")
-                .font(.system(size: 11))
+            .clipShape(bay)
+            // recessed into the panel: dark lip at the top, a catch of light at the bottom
+            .overlay(bay.strokeBorder(LinearGradient(colors: [Color.black.opacity(0.95), Color.white.opacity(0.16)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
+            .overlay(bay.stroke(Color.black.opacity(0.55), lineWidth: 6).blur(radius: 5).clipShape(bay))
+            .shadow(color: .white.opacity(0.05), radius: 0, y: 1)
+            Text("This Mac's time and the light last sent from here. The clock can't report what it is showing.")
+                .font(Theme.mono(10))
                 .foregroundStyle(Theme.dim)
         }
-        .padding(.top, 6)
-        .padding(.bottom, 4)
+    }
+
+    /// The base light as last sent from this app, in the coarse steps the clock uses.
+    private var previewLight: LEDLight {
+        // Before anything was sent: assume it is on if the light controls were ever used.
+        let on = lightOn == -1 ? UserDefaults.standard.object(forKey: "lightHue") != nil : lightOn == 1
+        guard on else { return .off }
+        let levels = lightChannels(hue: hue, saturation: saturation, intensity: intensity)
+        return LEDLight(red: levels.red, green: levels.green, blue: levels.blue)
     }
 
     /// HH.MM.SS, or a short digit roll right after "Rolling digits" is sent.
@@ -161,30 +159,24 @@ struct ContentView: View {
 
     // MARK: Display modes
 
-    private var modes: some View {
-        HStack(spacing: 12) {
-            modeTile(id: "time", icon: "clock", title: "Time", detail: "Hours, minutes, seconds", command: ClockCommand.showTime)
-            modeTile(id: "roll", icon: "arrow.triangle.2.circlepath", title: "Rolling digits", detail: "Digits roll in sequence", command: ClockCommand.rollingDigits)
-        }
-    }
-
-    private func modeTile(id: String, icon: String, title: String, detail: String, command: String) -> some View {
+    private func modeTile(id: String, title: String, detail: String, command: String) -> some View {
         Button {
             send([command])
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .light))
-                    .foregroundStyle(lastMode == id ? Theme.filament : Theme.dim)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: .semibold))
-                    Text(detail).font(.system(size: 11)).foregroundStyle(Theme.dim).lineLimit(1)
+            HStack(spacing: 14) {
+                Lamp(color: Theme.glow, on: lastMode == id, size: 13)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title.uppercased())
+                        .font(Theme.label(19))
+                        .tracking(2)
+                        .foregroundStyle(lastMode == id ? Theme.filament : Theme.text)
+                        .padding(.top, 3)
+                    Text(detail).font(Theme.mono(10)).foregroundStyle(Theme.dim).lineLimit(1)
                 }
             }
         }
         .buttonStyle(TileButtonStyle(selected: lastMode == id))
-        .help("Highlight shows the last mode sent from this app")
+        .help("The lamp shows the last mode sent from this app")
     }
 
     // MARK: Time
@@ -194,22 +186,23 @@ struct ContentView: View {
             Button {
                 send(["SYNC_NOW"])
             } label: {
-                Label("Sync to this Mac", systemImage: "arrow.triangle.2.circlepath.circle")
-                    .frame(maxWidth: .infinity)
+                Text("Sync to this Mac").frame(maxWidth: .infinity)
             }
             .buttonStyle(GlowButtonStyle())
-
-            Rectangle().fill(Theme.line).frame(height: 1)
 
             HStack(spacing: 8) {
                 DateTimeField(date: $customDate)
                     .fixedSize()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.black.opacity(0.55)))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(LinearGradient(colors: [Color.black.opacity(0.9), Color.white.opacity(0.12)], startPoint: .top, endPoint: .bottom)))
                 Spacer(minLength: 0)
                 Button("Set") { send([ClockCommand.setTime(customDate)]) }
                     .buttonStyle(QuietButtonStyle())
             }
             Text("Set any date and time. The clock keeps counting from there.")
-                .font(.system(size: 11))
+                .font(Theme.mono(10))
                 .foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -225,17 +218,19 @@ struct ContentView: View {
     private var lightCard: some View {
         let levels = lightChannels(hue: hue, saturation: saturation, intensity: intensity)
         return Card(title: "Base light") {
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
                 ColorWheel(hue: $hue, saturation: $saturation) { final in applyLight(final: final) }
-                    .frame(width: 116, height: 116)
+                    .frame(width: 100, height: 100)
+                    .padding(4)
+                    .background(Circle().fill(Color.black.opacity(0.65)))
+                    .overlay(Circle().strokeBorder(AngularGradient(colors: [Color(white: 0.55), Color(white: 0.16), Color(white: 0.45), Color(white: 0.14), Color(white: 0.55)], center: .center), lineWidth: 3))
+                    .shadow(color: .black.opacity(0.6), radius: 3, y: 2)
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 7) {
                         Image(systemName: "sun.min").foregroundStyle(Theme.dim)
-                        Slider(value: $intensity, in: 0.05...1) { editing in
+                        GrooveSlider(value: $intensity, range: 0.05...1, tint: Color(hue: hue, saturation: saturation, brightness: 1)) { editing in
                             if !editing { applyLight(final: true) }
                         }
-                        .tint(Color(hue: hue, saturation: saturation, brightness: 1))
-                        .controlSize(.small)
                         Image(systemName: "sun.max.fill").foregroundStyle(Theme.dim)
                     }
                     .font(.system(size: 12))
@@ -248,10 +243,7 @@ struct ContentView: View {
                                 saturation = preset.saturation
                                 applyLight(final: true)
                             } label: {
-                                Circle()
-                                    .fill(Color(hue: preset.hue, saturation: preset.saturation, brightness: 1))
-                                    .frame(width: 17, height: 17)
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.25)))
+                                Lamp(color: Color(hue: preset.hue, saturation: preset.saturation, brightness: 1), on: true, size: 16)
                             }
                             .buttonStyle(.plain)
                             .help(preset.name)
@@ -262,6 +254,7 @@ struct ContentView: View {
                         Button("Light on") { applyLight(final: true, force: true) }
                             .buttonStyle(QuietButtonStyle())
                         Button("Light off") {
+                            lightOn = 0
                             lastLightCommand = ""
                             send([ClockCommand.light(red: 0, green: 0, blue: 0)])
                         }
@@ -269,8 +262,8 @@ struct ContentView: View {
                     }
                 }
             }
-            Text(String(format: "Sent to the clock as you change it  ·  R %02d  G %02d  B %02d", levels.red, levels.green, levels.blue))
-                .font(.system(size: 11))
+            Text(String(format: "Sent as you change it · R %02d  G %02d  B %02d", levels.red, levels.green, levels.blue))
+                .font(Theme.mono(10))
                 .foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -280,42 +273,12 @@ struct ContentView: View {
     private func applyLight(final: Bool, force: Bool = false) {
         let levels = lightChannels(hue: hue, saturation: saturation, intensity: intensity)
         let command = ClockCommand.light(red: levels.red, green: levels.green, blue: levels.blue)
+        lightOn = 1
         if command == lastLightCommand && !force { return }
         if !final && (link.busy || Date().timeIntervalSince(lastLightSent) < 0.15) { return }
         lastLightCommand = command
         lastLightSent = Date()
         send([command])
-    }
-
-    // MARK: Restore
-
-    private var restoreCard: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 22, weight: .light))
-                .foregroundStyle(Theme.filament)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Back to how it was").font(.system(size: 14, weight: .semibold))
-                if let point = RestorePoint.bundled {
-                    Text(point.day.isEmpty ? "\(point.summary)." : "\(point.summary). Saved \(point.day).")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.dim)
-                } else {
-                    Text("No restore point is bundled with this app.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.dim)
-                }
-            }
-            Spacer()
-            Button("Restore") {
-                if let point = RestorePoint.bundled { send(point.restore_commands) }
-            }
-            .buttonStyle(QuietButtonStyle(tint: Theme.filament))
-            .disabled(RestorePoint.bundled == nil)
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
     }
 
     // MARK: Footer
@@ -325,21 +288,26 @@ struct ContentView: View {
             if link.busy { ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 14, height: 14) }
             lastActivity
             Spacer()
-            Button("Advanced") { showAdvanced.toggle() }
+            Button("ADVANCED") { showAdvanced.toggle() }
                 .buttonStyle(.plain)
+                .font(Theme.label(13.5))
+                .tracking(1.8)
                 .foregroundStyle(Theme.dim)
                 .popover(isPresented: $showAdvanced, arrowEdge: .top) { advanced }
-            Button("Log") { showLog.toggle() }
+            Button("LOG") { showLog.toggle() }
                 .buttonStyle(.plain)
+                .font(Theme.label(13.5))
+                .tracking(1.8)
                 .foregroundStyle(Theme.dim)
                 .popover(isPresented: $showLog, arrowEdge: .top) { logList }
         }
-        .font(.system(size: 11.5))
+        .font(Theme.mono(10.5))
         .focusEffectDisabled()
-        .padding(.horizontal, 22)
-        .frame(height: 36)
-        .background(Color.black.opacity(0.25))
-        .overlay(Rectangle().fill(Theme.line).frame(height: 1), alignment: .top)
+        .padding(.horizontal, 20)
+        .frame(height: 34)
+        .background(Color.black.opacity(0.50))
+        .overlay(Rectangle().fill(Color.black.opacity(0.8)).frame(height: 1), alignment: .top)
+        .overlay(Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).offset(y: 1), alignment: .top)
     }
 
     @ViewBuilder private var lastActivity: some View {
